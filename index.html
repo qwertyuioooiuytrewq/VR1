@@ -1,39 +1,62 @@
 <!DOCTYPE html>
 <html lang="ja">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>A-Frame Cardboard VR</title>
-    <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-  </head>
-  <body>
-    <a-scene>
-      <!-- 360度背景（空・空間の色） -->
-      <a-sky color="#87CEEB"></a-sky>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>コード2：複数の座標を線で結ぶ</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 16px;
+      color: #102c49;
+      /* ページ全体のカーソルをピンクの丸に変更 */
+      cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%23FF00FF" fill-opacity="0.7" stroke="%23FFFFFF" stroke-width="2"/></svg>') 12 12, auto;
+    }
+    h1 { font-size: 1.5rem; }
+    #map { height: 500px; max-height: 65vh; width: 100%; }
+    button { font: inherit; padding: 8px 12px; margin: 4px 4px 10px 0; }
+    #out { white-space: pre-wrap; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <h1>コード2：複数の座標を線で結ぶ</h1>
+  <div id="maps-key-panel"></div>
+  <div id="map"></div>
+  <script>
+    let map, marker;
+    const pinkCircleCursor = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%23FF00FF" fill-opacity="0.7" stroke="%23FFFFFF" stroke-width="2"/></svg>') 12 12, auto`;
 
-      <!-- 地面 -->
-      <a-plane
-        position="0 0 -4"
-        rotation="-90 0 0"
-        width="20"
-        height="20"
-        color="#7BC8A4"
-      ></a-plane>
+    function initMap() {
+      map = new google.maps.Map(document.getElementById("map"), {
+        center: {lat: 38.348484, lng: 140.839695},
+        zoom: 15,
+        mapId: "DEMO_MAP_ID",
+        draggableCursor: pinkCircleCursor,
+        draggingCursor: pinkCircleCursor
+      });
 
-      <!-- 3Dオブジェクト（立方体・球体・円柱） -->
-      <a-box position="-1.5 0.5 -3" rotation="0 45 0" color="#4CC3D9"></a-box>
-      <a-sphere position="0 1.25 -5" radius="1.25" color="#EF2D5E"></a-sphere>
-      <a-cylinder
-        position="1.5 0.75 -3"
-        radius="0.5"
-        height="1.5"
-        color="#FFC65D"
-      ></a-cylinder>
+      marker = new google.maps.marker.AdvancedMarkerElement({
+        map: map,
+        position: {lat: 38.348484, lng: 140.839695},
+        title: "指定地点"
+      });
 
-      <!-- カメラ（デフォルトで配置されますが明示も可能） -->
-      <a-entity position="0 1.6 0">
-        <a-camera></a-camera>
-      </a-entity>
-    </a-scene>
-  </body>
+      const path = [
+        {lat: 38.348484, lng: 140.839695},
+        {lat: 38.3444747, lng: 140.8352201},
+        {lat: 38.3353998, lng: 140.8395371},
+        {lat: 38.3342597, lng: 140.8532995}
+      ];
+      new google.maps.Polyline({
+        map: map,
+        path: path,
+        strokeColor: "#FF00FF",
+        strokeWeight: 5
+      });
+      map.setZoom(12);
+    }
+  </script>
+  <!-- Demo Keyはブラウザ内に保持し、公開HTMLには記述しない -->
+  <script src="./maps-loader.js"></script>
+</body>
 </html>
