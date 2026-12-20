@@ -3,59 +3,141 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>コード2：複数の座標を線で結ぶ</title>
+  <title>コード5：現在位置を地図に表示する</title>
   <style>
-    body {
-      font-family: sans-serif;
-      margin: 16px;
-      color: #102c49;
-      cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%23FF00FF" fill-opacity="0.7" stroke="%23FFFFFF" stroke-width="2"/></svg>') 12 12, auto;
-    }
+    body { font-family: sans-serif; margin: 16px; color: #102c49; }
     h1 { font-size: 1.5rem; }
     #map { height: 500px; max-height: 65vh; width: 100%; }
     button { font: inherit; padding: 8px 12px; margin: 4px 4px 10px 0; }
     #out { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    /* 現在地に黄色く点滅するカーソル（パルスマーカー） */
+    .current-location-cursor {
+      position: relative;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #ffd400;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 10px rgba(255, 212, 0, 0.9);
+      transform: translate(-50%, -50%);
+    }
+    .current-location-cursor::after {
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      background: rgba(255, 212, 0, 0.55);
+      animation: yellow-pulse 1.5s ease-out infinite;
+      pointer-events: none;
+    }
+    @keyframes yellow-pulse {
+      0% {
+        transform: scale(0.5);
+        opacity: 0.95;
+      }
+      100% {
+        transform: scale(2.2);
+        opacity: 0;
+      }
+    }
   </style>
 </head>
 <body>
-  <h1>コード2：複数の座標を線で結ぶ</h1>
+  <h1>コード5：現在位置を地図に表示する</h1>
+  <button onclick="showPosition()">現在位置を表示</button>
+  <p id="out" aria-live="polite"></p>
   <div id="maps-key-panel"></div>
   <div id="map"></div>
   <script>
-    let map, marker;
-    const pinkCircleCursor = `url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%23FF00FF" fill-opacity="0.7" stroke="%23FFFFFF" stroke-width="2"/></svg>') 12 12, auto`;
+    let map, marker, pulseOverlay;
+
+    function createYellowCursorElement() {
+      const el = document.createElement("div");
+      el.className = "current-location-cursor";
+      el.setAttribute("aria-label", "現在地カーソル");
+      return el;
+    }
+
+    function createPulseOverlay(position) {
+      class PulseOverlay extends google.maps.OverlayView {
+        constructor(pos) {
+          super();
+          this.position = pos;
+          this.div = null;
+        }
+        onAdd() {
+          this.div = createYellowCursorElement();
+          this.getPanes().overlayMouseTarget.appendChild(this.div);
+        }
+        draw() {
+          const projection = this.getProjection();
+          if (!projection || !this.div) return;
+          const point = projection.fromLatLngToDivPixel(this.position);
+          if (!point) return;
+          this.div.style.left = point.x + "px";
+          this.div.style.top = point.y + "px";
+        }
+        onRemove() {
+          if (this.div && this.div.parentNode) {
+            this.div.parentNode.removeChild(this.div);
+          }
+          this.div = null;
+        }
+        setPosition(pos) {
+          this.position = new google.maps.LatLng(pos);
+          this.draw();
+        }
+      }
+      const overlay = new PulseOverlay(new google.maps.LatLng(position));
+      overlay.setMap(map);
+      return overlay;
+    }
 
     function initMap() {
+      const initialPos = {lat: 38.348484, lng: 140.839695};
       map = new google.maps.Map(document.getElementById("map"), {
-        center: {lat: 38.348484, lng: 140.839695},
+        center: initialPos,
         zoom: 15,
-        mapId: "DEMO_MAP_ID",
-        draggableCursor: pinkCircleCursor,
-        draggingCursor: pinkCircleCursor
+        mapId: "DEMO_MAP_ID"
       });
-
       marker = new google.maps.marker.AdvancedMarkerElement({
         map: map,
-        position: {lat: 38.348484, lng: 140.839695},
+        position: initialPos,
         title: "指定地点"
       });
+      pulseOverlay = createPulseOverlay(initialPos);
+    }
 
-      const path = [
-        {lat: 38.348484, lng: 140.839695},
-        {lat: 38.3444747, lng: 140.8352201},
-        {lat: 38.3353998, lng: 140.8395371},
-        {lat: 38.3342597, lng: 140.8532995}
-      ];
-      new google.maps.Polyline({
-        map: map,
-        path: path,
-        strokeColor: "#00BFFF",
-        strokeWeight: 5
-      });
-      map.setZoom(12);
+    function showError(e) {
+      document.getElementById("out").textContent = "位置取得エラー：" + e.message;
+    }
+
+    function showPosition() {
+      if (!map || !marker) {
+        document.getElementById("out").textContent = "地図の読み込み完了後に実行してください。";
+        return;
+      }
+      if (!navigator.geolocation) {
+        document.getElementById("out").textContent = "このブラウザでは位置情報を取得できません。";
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(p => {
+        const pos = {lat: p.coords.latitude, lng: p.coords.longitude};
+        marker.position = pos;
+        if (pulseOverlay) {
+          pulseOverlay.setPosition(pos);
+        } else {
+          pulseOverlay = createPulseOverlay(pos);
+        }
+        map.panTo(pos);
+        map.setZoom(16);
+        document.getElementById("out").textContent =
+          pos.lat + ", " + pos.lng + " / 精度 " + p.coords.accuracy + " m";
+      }, showError, {enableHighAccuracy: true, timeout: 15000});
     }
   </script>
-  
+  <!-- Demo Keyはブラウザ内に保持し、公開HTMLには記述しない -->
   <script src="./maps-loader.js"></script>
 </body>
 </html>
